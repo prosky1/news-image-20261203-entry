@@ -12,16 +12,17 @@ import os
 import sys
 
 
-def output_path():
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    return os.path.join(out_dir, "entry.png")
-
-
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 MAX_BYTES = 1024 * 1024  # kit limit: image must be at most 1 MiB
 
 
-def read_entry(src):
+def destination():
+    """Where the finished image must land (MAKEFUN_OUTPUT_DIR or /output)."""
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    return os.path.join(out_dir, "entry.png")
+
+
+def load_png_bytes(src):
     """Return the entry.png bytes, failing loudly on any problem."""
     if not os.path.isfile(src):
         raise SystemExit(f"entry.png not found next to program: {src}")
@@ -34,14 +35,22 @@ def read_entry(src):
     return data
 
 
+def write_atomic(dst, data):
+    """Write via a sibling temp file + os.replace so a killed run can
+    never leave a half-written entry.png behind for the grader."""
+    tmp = dst + ".tmp"
+    with open(tmp, "wb") as fh:
+        fh.write(data)
+    os.replace(tmp, dst)
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     src = os.path.join(here, "entry.png")
-    dst = output_path()
-    data = read_entry(src)
+    dst = destination()
+    data = load_png_bytes(src)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    with open(dst, "wb") as fh:
-        fh.write(data)
+    write_atomic(dst, data)
     return 0
 
 
