@@ -37,10 +37,16 @@ def load_png_bytes(src):
 
 def write_atomic(dst, data):
     """Write via a sibling temp file + os.replace so a killed run can
-    never leave a half-written entry.png behind for the grader."""
+    never leave a half-written entry.png behind for the grader.
+
+    The temp file is flushed and fsynced before the rename so the
+    bytes are durable on disk, not just in the page cache, when the
+    grader reads the result."""
     tmp = dst + ".tmp"
     with open(tmp, "wb") as fh:
         fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
     os.replace(tmp, dst)
 
 
